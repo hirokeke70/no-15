@@ -187,6 +187,31 @@
   .week a { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--line); }
   .week a:hover { color: var(--accent-dark); border-bottom-color: var(--accent); }
 
+  /* 残り物・使いたい食材 */
+  .leftover { flex: 1; display: grid; gap: 4px; }
+  .left-group summary { cursor: pointer; font-size: .85rem; color: var(--muted); padding: 2px 0; user-select: none; }
+  .left-group summary .picked { color: var(--side); font-weight: bold; margin-left: 4px; }
+  .left-group .chips { padding: 4px 0 6px; }
+  .left-group .chip span { padding: 3px 11px; font-size: .85rem; }
+  .dish .vegs.hit { color: var(--accent-dark); font-weight: bold; }
+  .left-note { text-align: center; font-size: .88rem; color: var(--side); margin-top: 4px; min-height: 1.4em; }
+  .left-note .miss { color: var(--muted); }
+  .week .hits { font-size: .8rem; color: var(--side); }
+
+  /* わが家の定番 */
+  .custom-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+  .custom-form label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: var(--muted); font-weight: bold; }
+  .custom-form .wide { grid-column: 1 / -1; }
+  .custom-form label[hidden] { display: none; }
+  .custom-form input, .custom-form select {
+    font: inherit; font-weight: normal; font-size: .95rem; color: var(--ink);
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  }
+  .custom-form input:focus, .custom-form select:focus { outline: 2px solid var(--side); border-color: transparent; }
+  .custom-form .form-actions { display: flex; justify-content: flex-end; }
+  .badge { font-size: .7rem; background: #f1f8ee; color: var(--side); border-radius: 999px; padding: 1px 8px; margin-left: 4px; white-space: nowrap; }
+  .list .sub { color: var(--muted); font-size: .78rem; margin-left: 6px; }
+
   /* 買い物リスト */
   .shop-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
   .shop-head h2 { margin: 0; }
@@ -213,6 +238,7 @@
     .two-col { grid-template-columns: 1fr; }
     .filter-row .label { width: 100%; }
     .note { margin-left: 0; }
+    .custom-form { grid-template-columns: 1fr 1fr; }
   }
 </style>
 </head>
@@ -241,9 +267,9 @@
         <label class="chip"><input type="checkbox" name="protein" value="卵・豆" checked><span>🥚 卵・豆腐</span></label>
       </div>
       <div class="filter-row">
-        <span class="label">使いたい野菜</span>
-        <div class="chips" id="vegChips"></div>
-        <p class="note">選んだ野菜のどれかを使う副菜から選びます（未選択ならすべてから）。数字はその野菜を使う副菜の数です</p>
+        <span class="label">♻ 残り物・<br>使いたい食材</span>
+        <div class="leftover" id="leftChips"></div>
+        <p class="note">選んだ食材をできるだけ多く使う献立を提案します（主菜・副菜・汁物すべてが対象）。数字はその食材を使う料理の数です</p>
       </div>
       <div class="filter-row">
         <span class="label">レシピ検索先</span>
@@ -262,6 +288,7 @@
   <section class="panel">
     <div class="menu" id="menu"></div>
     <div class="summary" id="summary">ボタンを押して献立を決めよう！</div>
+    <div class="left-note" id="leftNote"></div>
     <div class="actions">
       <button class="btn btn-primary" id="spinBtn">🎲 献立を提案する</button>
     </div>
@@ -276,7 +303,7 @@
   <section class="panel" id="weekPanel" hidden>
     <h2>📅 1週間の献立</h2>
     <table class="week">
-      <thead><tr><th>曜日</th><th>主菜</th><th>副菜</th><th>汁物</th></tr></thead>
+      <thead id="weekHead"><tr><th>曜日</th><th>主菜</th><th>副菜</th><th>汁物</th></tr></thead>
       <tbody id="weekBody"></tbody>
     </table>
     <div class="actions">
@@ -299,6 +326,34 @@
     <div class="actions">
       <button class="btn btn-sub" id="shopCopyBtn">📋 買い物リストをコピー</button>
     </div>
+  </section>
+
+  <section class="panel" id="customPanel">
+    <h2>🏠 わが家の定番を追加</h2>
+    <form id="customForm" class="custom-form" autocomplete="off">
+      <label>料理名<input id="cName" required maxlength="30" placeholder="例：筑前煮"></label>
+      <label>種類
+        <select id="cPool"><option value="main">主菜</option><option value="side">副菜</option><option value="soup">汁物</option></select>
+      </label>
+      <label>ジャンル
+        <select id="cGenre"><option value="和">和食</option><option value="洋">洋食</option><option value="中">中華</option></select>
+      </label>
+      <label id="cProteinWrap">主菜の食材
+        <select id="cProtein"><option value="肉">肉</option><option value="魚">魚</option><option value="卵・豆">卵・豆腐</option></select>
+      </label>
+      <label>調理時間（分）<input id="cTime" type="number" min="1" max="240" value="20" required></label>
+      <label>カロリー（任意）<input id="cKcal" type="number" min="0" max="3000" placeholder="空欄でもOK"></label>
+      <label class="wide">材料（「、」で区切る）<input id="cIng" required placeholder="例：鶏もも肉、ごぼう、にんじん、れんこん"></label>
+      <div class="wide form-actions"><button class="btn btn-side" type="submit">＋ 追加する</button></div>
+    </form>
+    <p class="note" style="margin:8px 0 0">追加した料理は、抽選・買い物リスト・残り物の候補に入ります。材料名を「玉ねぎ」「豚バラ肉」など、ほかの料理と同じ書き方にすると、残り物活用や買い物リストでまとまります。</p>
+    <ul class="list" id="customList"></ul>
+  </section>
+
+  <section class="panel" id="dislikePanel">
+    <h2>🙅 苦手な料理</h2>
+    <p class="note" style="margin:0 0 6px">献立のカードの「🙅 苦手」を押すと、ここに入り、以後は提案されなくなります。</p>
+    <ul class="list" id="dislikeList"></ul>
   </section>
 
   <div class="two-col">
@@ -582,16 +637,14 @@ const STAPLES = new Set([...ING_CATEGORY["調味料"], "パン粉", "小麦粉",
 const categoryOf = (item) =>
   Object.keys(ING_CATEGORY).find((c) => ING_CATEGORY[c].includes(item)) || "野菜・きのこ";
 
-// ===== 使いたい野菜（材料データから自動生成）=====
-// 香りづけ・薬味として少量だけ使うものは「使いたい野菜」の選択肢に出さない
+// ===== 残り物・使いたい食材 =====
+// 香りづけ・薬味として少量だけ使うものは、残り物の選択肢に出さない（調味料・粉類も同様）
 const AROMATICS = new Set(["にんにく", "しょうが", "レモン", "バジル", "三つ葉"]);
-// 料理に使われている野菜の一覧（材料データの「野菜・きのこ」から取り出す）
-const vegOf = (dish) =>
-  (INGREDIENTS[dish.n] || []).filter((item) => categoryOf(item) === "野菜・きのこ" && !AROMATICS.has(item));
-// 副菜に登場する野菜を、使われている副菜の数が多い順に並べる
-const VEG_COUNT = new Map();
-for (const d of DISHES.side) for (const v of vegOf(d)) VEG_COUNT.set(v, (VEG_COUNT.get(v) || 0) + 1);
-const VEGGIES = [...VEG_COUNT.keys()].sort((a, b) => VEG_COUNT.get(b) - VEG_COUNT.get(a));
+// 料理に使う食材のうち、残り物として選べるもの
+const usableIngredients = (dish) =>
+  (INGREDIENTS[dish.n] || []).filter((item) => !AROMATICS.has(item) && !STAPLES.has(item));
+// 料理に使う野菜（副菜カードに表示する）
+const vegOf = (dish) => usableIngredients(dish).filter((item) => categoryOf(item) === "野菜・きのこ");
 
 // key: 枠の名前, pool: どの料理リストから選ぶか
 const MAIN_SLOT  = { key: "main",  pool: "main", label: "主菜" };
@@ -619,6 +672,38 @@ const state = {
 let history = store.get("kondate-history", []);
 let favorites = store.get("kondate-favorites", []);
 
+// ===== わが家の定番・苦手な料理（このブラウザに保存）=====
+// 元の料理データを取っておき、「わが家の定番」を足したものを DISHES として使う
+const BASE_DISHES = { main: [...DISHES.main], side: [...DISHES.side], soup: [...DISHES.soup] };
+const DEFAULT_EMOJI = { main: "🍽️", side: "🥗", soup: "🥣" };
+// 料理名・材料名に HTML として意味を持つ文字を入れない
+const cleanText = (s) => String(s).replace(/[<>&"'`]/g, "").trim();
+
+let customDishes = store.get("kondate-custom", []);
+let dislikes = new Set(store.get("kondate-dislikes", []));
+let ING_COUNT = new Map(); // 食材 → それを使う料理の数（苦手な料理は数えない）
+
+function rebuildDishes() {
+  for (const pool of ["main", "side", "soup"]) {
+    DISHES[pool] = [
+      ...BASE_DISHES[pool],
+      ...customDishes.filter((c) => c.pool === pool).map((c) => ({ ...c, custom: true })),
+    ];
+  }
+  for (const c of customDishes) INGREDIENTS[c.n] = c.ing;
+  rebuildIngredientCount();
+}
+
+function rebuildIngredientCount() {
+  ING_COUNT = new Map();
+  for (const d of Object.values(DISHES).flat()) {
+    if (dislikes.has(d.n)) continue;
+    for (const item of new Set(usableIngredients(d))) ING_COUNT.set(item, (ING_COUNT.get(item) || 0) + 1);
+  }
+}
+
+const allDishNames = () => new Set(Object.values(DISHES).flat().map((d) => d.n));
+
 function activeSlots(extra = state.extraSide) {
   return extra ? [MAIN_SLOT, SIDE_SLOT, SIDE2_SLOT, SOUP_SLOT] : [MAIN_SLOT, SIDE_SLOT, SOUP_SLOT];
 }
@@ -633,67 +718,84 @@ function getConditions() {
   return {
     genre: document.querySelector('input[name="genre"]:checked').value,
     proteins: [...document.querySelectorAll('input[name="protein"]:checked')].map((el) => el.value),
-    veggies: [...document.querySelectorAll('input[name="veg"]:checked')].map((el) => el.value),
+    leftovers: selectedLeftovers(),
     quick: $("#quick").checked,
     noRepeat: $("#noRepeat").checked,
   };
 }
 
-// 条件に合う候補を返す。
-// strict=false なら、除外リストで空になったとき除外を諦めて返す
-function candidates(pool, cond, genreFixed, exclude = [], strict = false) {
-  let list = DISHES[pool];
+const selectedLeftovers = () =>
+  new Set([...document.querySelectorAll('input[name="left"]:checked')].map((el) => el.value));
+
+// 条件に合う候補を返す（苦手な料理は除く）。
+// 除外リストで空になったときは除外を諦めて返す
+function candidates(pool, cond, genreFixed, exclude = []) {
+  let list = DISHES[pool].filter((d) => !dislikes.has(d.n));
   const g = genreFixed || (GENRES.includes(cond.genre) ? cond.genre : null);
   if (g) list = list.filter((d) => d.g === g);
   if (pool === "main") list = list.filter((d) => cond.proteins.includes(d.p));
-  if (pool === "side" && cond.veggies.length) list = list.filter((d) => vegOf(d).some((v) => cond.veggies.includes(v)));
   if (cond.quick) list = list.filter((d) => d.t <= QUICK_LIMIT);
   const filtered = list.filter((d) => !exclude.includes(d.n));
-  return filtered.length || strict ? filtered : list;
+  return filtered.length ? filtered : list;
 }
 
-// 献立を1セット決める（ロック済みの枠は維持）
-// 戻り値: { menu, relaxed }  relaxed=true は野菜の条件を外して選んだ副菜があったこと
+// 献立を1セット、ランダムに決める（ロック済みの枠は維持）。作れなければ null
 function buildMenu(cond, slots, base = {}, locked = {}, excludeMains = []) {
   const menu = { ...base };
   let genreFixed = null;
-  let relaxed = false;
 
   if (cond.genre === "same") {
     const lockedDish = slots.map((s) => locked[s.key] && base[s.key]).find(Boolean);
     if (lockedDish) {
       genreFixed = lockedDish.g;
     } else {
-      const hasMain = (g) => candidates("main", cond, g).length > 0;
-      const hasVegSide = (g) => !cond.veggies.length || candidates("side", cond, g).length > 0;
-      let options = GENRES.filter((g) => hasMain(g) && hasVegSide(g));
-      if (!options.length) options = GENRES.filter(hasMain);
+      const options = GENRES.filter((g) => candidates("main", cond, g).length > 0);
       genreFixed = options.length ? pick(options) : pick(GENRES);
     }
   }
 
   for (const { key, pool } of slots) {
     if (locked[key] && base[key]) continue;
-    let list;
+    let exclude = [];
+    if (pool === "main") exclude = excludeMains;
     if (pool === "side") {
       // もう一方の副菜と同じ料理は避ける
       const otherKey = key === "side" ? "side2" : "side";
-      const exclude = slots.some((s) => s.key === otherKey) && menu[otherKey] ? [menu[otherKey].n] : [];
-      list = candidates(pool, cond, genreFixed, exclude, true);
-      if (!list.length && cond.veggies.length) {
-        list = candidates(pool, { ...cond, veggies: [] }, genreFixed, exclude, true);
-        if (list.length) relaxed = true;
-      }
-      if (!list.length) list = candidates(pool, cond, genreFixed);
-    } else {
-      list = candidates(pool, cond, genreFixed, pool === "main" ? excludeMains : []);
+      if (slots.some((s) => s.key === otherKey) && menu[otherKey]) exclude = [menu[otherKey].n];
     }
+    const list = candidates(pool, cond, genreFixed, exclude);
     if (!list.length) return null;
     // 直前と同じ料理はなるべく避ける
     const fresh = list.filter((d) => !base[key] || d.n !== base[key].n);
     menu[key] = pick(fresh.length ? fresh : list);
   }
-  return { menu, relaxed };
+  return menu;
+}
+
+// 献立の中で使われる「残り物」の一覧
+function leftoverHits(menu, slots, leftovers) {
+  const hits = new Set();
+  for (const { key } of slots) {
+    const d = menu[key];
+    if (d) for (const item of usableIngredients(d)) if (leftovers.has(item)) hits.add(item);
+  }
+  return hits;
+}
+
+// 残り物をできるだけ多く使う献立を選ぶ。
+// 何通りも作ってみて、残り物をいちばん多く使うものの中からランダムに1つ選ぶ
+function bestMenu(cond, slots, base, locked, excludeMains, leftovers = cond.leftovers, tries = 150) {
+  if (!leftovers.size) return buildMenu(cond, slots, base, locked, excludeMains);
+  let best = [];
+  let bestScore = -1;
+  for (let i = 0; i < tries; i++) {
+    const menu = buildMenu(cond, slots, base, locked, excludeMains);
+    if (!menu) return null;
+    const score = leftoverHits(menu, slots, leftovers).size;
+    if (score > bestScore) { bestScore = score; best = [menu]; }
+    else if (score === bestScore) best.push(menu);
+  }
+  return pick(best);
 }
 
 // ===== レシピ検索 =====
@@ -713,13 +815,51 @@ function recipeLink(name, text = name) {
 }
 
 // ===== 描画 =====
-function renderVegChips() {
-  const wrap = $("#vegChips");
-  wrap.innerHTML = VEGGIES.map((v) =>
-    `<label class="chip veg" title="${v}を使う副菜：${VEG_COUNT.get(v)}品"><input type="checkbox" name="veg" value="${v}"><span>${v}<small class="veg-count">${VEG_COUNT.get(v)}</small></span></label>`
-  ).join("") + '<button class="link-btn" id="vegClear" type="button">選択をクリア</button>';
-  $("#vegClear").addEventListener("click", () => {
-    document.querySelectorAll('input[name="veg"]').forEach((el) => (el.checked = false));
+// 残り物の選択肢を、売り場ごとにまとめて表示（野菜以外は折りたたみ）
+function renderLeftoverChips() {
+  const selected = selectedLeftovers();
+  const groups = {};
+  for (const [item, count] of ING_COUNT) (groups[categoryOf(item)] ||= []).push([item, count]);
+  $("#leftChips").innerHTML = CATEGORY_ORDER.filter((c) => groups[c]).map((cat) => {
+    const items = groups[cat].sort((a, b) => b[1] - a[1]);
+    const picked = items.filter(([item]) => selected.has(item)).length;
+    const chips = items.map(([item, count]) =>
+      `<label class="chip veg" title="${item}を使う料理：${count}品"><input type="checkbox" name="left" value="${item}" ${selected.has(item) ? "checked" : ""}><span>${item}<small class="veg-count">${count}</small></span></label>`
+    ).join("");
+    return `<details class="left-group" data-cat="${cat}" ${cat === "野菜・きのこ" || picked ? "open" : ""}>
+      <summary>${CATEGORY_ICON[cat]} ${cat}<span class="picked">${picked ? `${picked}つ選択中` : ""}</span></summary>
+      <div class="chips">${chips}</div>
+    </details>`;
+  }).join("") + '<div><button class="link-btn" id="leftClear" type="button">選択をクリア</button></div>';
+}
+
+// 「選択中」の数だけ更新する（チェックのたびに全体を作り直さない）
+function updateLeftoverCounts() {
+  document.querySelectorAll(".left-group").forEach((g) => {
+    const n = g.querySelectorAll('input[name="left"]:checked').length;
+    g.querySelector(".picked").textContent = n ? `${n}つ選択中` : "";
+  });
+}
+
+// わが家の定番・苦手な料理の一覧
+function renderMyLists() {
+  const POOL_NAME = { main: "主菜", side: "副菜", soup: "汁物" };
+  const customList = $("#customList");
+  customList.innerHTML = customDishes.length ? "" : '<li class="empty">まだありません</li>';
+  customDishes.forEach((c, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${c.e} ${c.n}<span class="sub">${POOL_NAME[c.pool]}・${GENRE_NAME[c.g]}・${c.ing.join("、")}</span></span>
+      <span class="row-btns"><button class="icon-btn" data-custom-del="${i}">削除</button></span>`;
+    customList.appendChild(li);
+  });
+
+  const dislikeList = $("#dislikeList");
+  dislikeList.innerHTML = dislikes.size ? "" : '<li class="empty">まだありません</li>';
+  [...dislikes].forEach((name) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${name}</span>
+      <span class="row-btns"><button class="icon-btn" data-dislike-undo="${name}">戻す</button></span>`;
+    dislikeList.appendChild(li);
   });
 }
 
@@ -727,26 +867,31 @@ function renderMenu() {
   const menu = $("#menu");
   menu.classList.toggle("four", state.extraSide);
   menu.innerHTML = "";
+  const leftovers = selectedLeftovers();
   for (const { key, label } of activeSlots()) {
     const d = state.current[key];
     const card = document.createElement("div");
     card.className = "dish" + (state.locked[key] ? " locked" : "");
     card.dataset.slot = key;
-    const vegs = d ? vegOf(d) : [];
-    const vegLine = vegs.length ? "🥕 " + vegs.join("・") : "";
+    // 残り物を使っていれば ♻ で表示、そうでなければ副菜は使う野菜を表示
+    const hits = d ? usableIngredients(d).filter((i) => leftovers.has(i)) : [];
+    const vegs = d && poolOf(key) === "side" ? vegOf(d) : [];
+    const infoLine = hits.length ? "♻ " + hits.join("・") : vegs.length ? "🥕 " + vegs.join("・") : "";
+    const kcal = d && d.k != null ? `${d.k}kcal` : "カロリー不明";
     card.innerHTML = `
       ${key === "side2" ? '<button class="remove" data-act="remove" title="副菜②を外す">✕</button>' : ""}
       <span class="kind">${label}</span>
       <div class="emoji">${d ? d.e : "❔"}</div>
       <div class="name">${d ? d.n : "？？？"}</div>
-      <div class="meta">${d ? `${GENRE_NAME[d.g]}・約${d.t}分・${d.k}kcal` : "&nbsp;"}</div>
-      ${poolOf(key) === "side" ? `<div class="vegs">${vegLine}</div>` : ""}
+      <div class="meta">${d ? `${GENRE_NAME[d.g]}・約${d.t}分・${kcal}${d.custom ? '<span class="badge">🏠 わが家</span>' : ""}` : "&nbsp;"}</div>
+      <div class="vegs${hits.length ? " hit" : ""}">${infoLine}</div>
       <div class="recipe-slot">${d ? recipeLink(d.n, "📖 レシピを見る") : ""}</div>
       <div class="tools">
         <button class="icon-btn" data-act="lock" aria-pressed="${state.locked[key]}" ${d ? "" : "disabled"}>
           ${state.locked[key] ? "🔒 固定中" : "🔓 固定"}
         </button>
-        <button class="icon-btn" data-act="reroll" ${d && !state.locked[key] ? "" : "disabled"}>🔄 変更</button>
+        <button class="icon-btn" data-act="reroll" ${!state.locked[key] ? "" : "disabled"}>🔄 ${d ? "変更" : "決める"}</button>
+        <button class="icon-btn" data-act="dislike" title="苦手な料理に登録して、ほかの料理に変える" ${d ? "" : "disabled"}>🙅 苦手</button>
       </div>`;
     menu.appendChild(card);
   }
@@ -839,12 +984,23 @@ function shoppingText() {
 function renderSummary() {
   const dishes = activeSlots().map((s) => state.current[s.key]);
   if (dishes.some((d) => !d)) {
-    if (state.current.main) $("#summary").textContent = "副菜②を決めるには「🔄 変更」か「献立を提案する」を押してね";
+    if (dishes.some(Boolean)) $("#summary").textContent = "空いている枠は「🔄 決める」か「献立を提案する」で決めてね";
+    $("#leftNote").innerHTML = "";
     return;
   }
   const time = Math.max(...dishes.map((d) => d.t));
-  const kcal = dishes.reduce((sum, d) => sum + d.k, 0);
-  $("#summary").textContent = `合計 約${kcal}kcal ／ 同時進行で約${time}分（ごはん別）`;
+  const kcal = dishes.reduce((sum, d) => sum + (d.k ?? 0), 0);
+  const unknown = dishes.some((d) => d.k == null) ? "・カロリー不明の料理を除く" : "";
+  $("#summary").textContent = `合計 約${kcal}kcal ／ 同時進行で約${time}分（ごはん別${unknown}）`;
+
+  // 残り物をどれだけ使えたか
+  const leftovers = selectedLeftovers();
+  const note = $("#leftNote");
+  if (!leftovers.size) { note.innerHTML = ""; return; }
+  const hits = leftoverHits(state.current, activeSlots(), leftovers);
+  const miss = [...leftovers].filter((i) => !hits.has(i));
+  note.innerHTML = (hits.size ? `♻ 残り物 ${leftovers.size}つ中 ${hits.size}つ使用：${[...hits].join("・")}` : "♻ 残り物は使えませんでした")
+    + (miss.length ? ` <span class="miss">（使えなかった：${miss.join("・")}）</span>` : "");
 }
 
 // 名前のセット → 表示用文字列
@@ -918,9 +1074,8 @@ function spin(targetSlots) {
   if (targetSlots) for (const { key } of slots) if (!targetSlots.includes(key)) locked[key] = true;
 
   const excludeMains = cond.noRepeat ? history.slice(0, 3).map((h) => h.main) : [];
-  const built = buildMenu(cond, slots, state.current, locked, excludeMains);
-  if (!built) { toast("条件に合う料理がありません。条件をゆるめてね"); return; }
-  const result = built.menu;
+  const result = bestMenu(cond, slots, state.current, locked, excludeMains);
+  if (!result) { toast("条件に合う料理がありません。条件をゆるめてね"); return; }
 
   state.spinning = true;
   $("#spinBtn").disabled = true;
@@ -948,18 +1103,18 @@ function spin(targetSlots) {
         card.classList.add("pop");
       }
     }
+    // requestAnimationFrame は画面が隠れていると止まるので、setTimeout で進める
     if (running) {
-      setTimeout(() => requestAnimationFrame(tick), 60);
+      setTimeout(() => tick(performance.now()), 60);
     } else {
       state.current = { ...state.current, ...result };
       state.spinning = false;
       $("#spinBtn").disabled = false;
       renderMenu();
       addHistory();
-      if (built.relaxed) toast("選んだ野菜を使う副菜が足りないので、ほかの副菜も選びました");
     }
   };
-  requestAnimationFrame(tick);
+  tick(performance.now());
 }
 
 function menuText(n) {
@@ -1005,8 +1160,11 @@ function renderWeekTable() {
   const rows = makeWeek.rows;
   if (!rows) return;
   const link = (n) => `<a href="${RECIPE_SITES[recipeSite].url(n)}" target="_blank" rel="noopener noreferrer">${n}</a>`;
+  const showHits = rows.some((r) => r.hits.length);
+  $("#weekHead").innerHTML = `<tr><th>曜日</th><th>主菜</th><th>副菜</th><th>汁物</th>${showHits ? "<th>♻ 残り物</th>" : ""}</tr>`;
   $("#weekBody").innerHTML = rows
-    .map((r) => `<tr><td>${r.day}</td><td>${link(r.main)}</td><td>${[r.side, r.side2].filter(Boolean).map(link).join("<br>")}</td><td>${link(r.soup)}</td></tr>`)
+    .map((r) => `<tr><td>${r.day}</td><td>${link(r.main)}</td><td>${[r.side, r.side2].filter(Boolean).map(link).join("<br>")}</td><td>${link(r.soup)}</td>`
+      + (showHits ? `<td class="hits">${r.hits.join("・")}</td>` : "") + "</tr>")
     .join("");
 }
 
@@ -1016,14 +1174,15 @@ function makeWeek() {
   const slots = activeSlots();
   const used = [];
   const rows = [];
-  let relaxed = false;
+  // 残り物は早い曜日から使い切る：まだ使っていない残り物を、できるだけ多く使う献立を選んでいく
+  const remaining = new Set(cond.leftovers);
   for (const day of WEEKDAYS) {
-    const built = buildMenu(cond, slots, {}, {}, used);
-    if (!built) { toast("条件に合う料理がありません"); return; }
-    const m = built.menu;
-    relaxed ||= built.relaxed;
+    const m = bestMenu(cond, slots, {}, {}, used, remaining);
+    if (!m) { toast("条件に合う料理がありません"); return; }
+    const hits = [...leftoverHits(m, slots, remaining)];
+    hits.forEach((i) => remaining.delete(i));
     used.push(m.main.n);
-    rows.push({ day, main: m.main.n, side: m.side.n, side2: m.side2 ? m.side2.n : null, soup: m.soup.n });
+    rows.push({ day, main: m.main.n, side: m.side.n, side2: m.side2 ? m.side2.n : null, soup: m.soup.n, hits });
   }
   makeWeek.rows = rows;
   renderWeekTable();
@@ -1033,7 +1192,7 @@ function makeWeek() {
   $("#shopSrcWeek").disabled = false;
   $("#shopSrcWeek").checked = true;
   renderShopping();
-  if (relaxed) toast("選んだ野菜を使う副菜が足りない日は、ほかの副菜にしました");
+  if (remaining.size) toast(`使えなかった残り物：${[...remaining].join("・")}`);
 }
 
 // ===== イベント =====
@@ -1061,7 +1220,100 @@ $("#menu").addEventListener("click", (e) => {
     spin([slot]);
   } else if (btn.dataset.act === "remove") {
     setExtraSide(false);
+  } else if (btn.dataset.act === "dislike") {
+    const d = state.current[slot];
+    if (!d) return;
+    dislikes.add(d.n);
+    store.set("kondate-dislikes", [...dislikes]);
+    rebuildIngredientCount();
+    renderLeftoverChips();
+    renderMyLists();
+    toast(`「${d.n}」を苦手に登録しました（下の一覧から戻せます）`);
+    // 固定していても外して、この枠だけほかの料理に変える
+    state.locked[slot] = false;
+    spin([slot]);
   }
+});
+
+// ===== わが家の定番 =====
+$("#cPool").addEventListener("change", () => {
+  $("#cProteinWrap").hidden = $("#cPool").value !== "main";
+});
+
+$("#customForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = cleanText($("#cName").value);
+  const ing = [...new Set($("#cIng").value.split(/[、,，\s]+/).map(cleanText).filter(Boolean))];
+  if (!name) { toast("料理名を入れてね"); return; }
+  if (!ing.length) { toast("材料を1つ以上入れてね"); return; }
+  if (allDishNames().has(name)) { toast(`「${name}」はもうあります`); return; }
+  const pool = $("#cPool").value;
+  const kcalText = $("#cKcal").value.trim();
+  const dish = {
+    n: name,
+    pool,
+    g: $("#cGenre").value,
+    t: Math.max(1, Number($("#cTime").value) || 20),
+    k: kcalText === "" ? null : Math.max(0, Number(kcalText)),
+    e: DEFAULT_EMOJI[pool],
+    ing,
+  };
+  if (pool === "main") dish.p = $("#cProtein").value;
+  customDishes.push(dish);
+  store.set("kondate-custom", customDishes);
+  rebuildDishes();
+  renderLeftoverChips();
+  renderMyLists();
+  e.target.reset();
+  $("#cProteinWrap").hidden = false;
+  toast(`「${name}」をわが家の定番に追加しました`);
+});
+
+$("#customList").addEventListener("click", (e) => {
+  const i = e.target.dataset.customDel;
+  if (i === undefined) return;
+  const [removed] = customDishes.splice(Number(i), 1);
+  store.set("kondate-custom", customDishes);
+  delete INGREDIENTS[removed.n];
+  dislikes.delete(removed.n);
+  store.set("kondate-dislikes", [...dislikes]);
+  rebuildDishes();
+  // 表示中の献立に入っていたら、その枠を空ける
+  for (const key of Object.keys(state.current)) {
+    if (state.current[key] && state.current[key].n === removed.n) {
+      state.current[key] = null;
+      state.locked[key] = false;
+    }
+  }
+  renderLeftoverChips();
+  renderMyLists();
+  renderMenu();
+  toast(`「${removed.n}」を削除しました`);
+});
+
+// ===== 苦手な料理 =====
+$("#dislikeList").addEventListener("click", (e) => {
+  const name = e.target.dataset.dislikeUndo;
+  if (name === undefined) return;
+  dislikes.delete(name);
+  store.set("kondate-dislikes", [...dislikes]);
+  rebuildIngredientCount();
+  renderLeftoverChips();
+  renderMyLists();
+  toast(`「${name}」をまた提案するようにしました`);
+});
+
+// ===== 残り物 =====
+$("#leftChips").addEventListener("change", (e) => {
+  if (e.target.name !== "left") return;
+  updateLeftoverCounts();
+  renderMenu();
+});
+$("#leftChips").addEventListener("click", (e) => {
+  if (e.target.id !== "leftClear") return;
+  document.querySelectorAll('input[name="left"]').forEach((el) => (el.checked = false));
+  updateLeftoverCounts();
+  renderMenu();
 });
 
 $("#favBtn").addEventListener("click", () => {
@@ -1136,7 +1388,9 @@ document.querySelectorAll('input[name="recipeSite"]').forEach((el) => el.addEven
 }));
 
 // 初期表示
-renderVegChips();
+rebuildDishes();
+renderLeftoverChips();
+renderMyLists();
 renderMenu();
 renderLists();
 </script>
