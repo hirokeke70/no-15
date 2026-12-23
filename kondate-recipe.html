@@ -122,6 +122,10 @@
     color: var(--ink);
     white-space: nowrap;
   }
+  .line-icon {
+    width: 1.1em; height: 1.1em; margin-right: 4px; vertical-align: -.18em;
+    fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
   .icon-btn:hover { border-color: var(--ink); }
   .icon-btn:disabled { opacity: .45; cursor: default; }
   .icon-btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -229,6 +233,11 @@
 
   footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 10px 0 30px; }
 
+  /* 4枚横並びのときは幅が足りないので、ボタンのアイコンを文字の上に置く */
+  @media (min-width: 861px) {
+    .menu.four .dish .tools .icon-btn { padding: 5px 7px; font-size: .78rem; }
+    .menu.four .dish .tools .line-icon { display: block; margin: 0 auto 2px; width: 1.3em; height: 1.3em; }
+  }
   @media (max-width: 860px) {
     .menu.four { grid-template-columns: repeat(2, 1fr); }
   }
@@ -245,7 +254,7 @@
 <body>
 <header>
   <h1>🍚 きょうの献立ガチャ</h1>
-  <p>主菜・副菜・汁物をランダムに組み合わせて提案します（📖からレシピを検索できます）</p>
+  <p>主菜・副菜・汁物をランダムに組み合わせて提案します（「レシピを見る」から検索できます）</p>
 </header>
 
 <main>
@@ -352,7 +361,7 @@
 
   <section class="panel" id="dislikePanel">
     <h2>🙅 苦手な料理</h2>
-    <p class="note" style="margin:0 0 6px">献立のカードの「🙅 苦手」を押すと、ここに入り、以後は提案されなくなります。</p>
+    <p class="note" style="margin:0 0 6px">献立のカードの「苦手」を押すと、ここに入り、以後は提案されなくなります。</p>
     <ul class="list" id="dislikeList"></ul>
   </section>
 
@@ -859,6 +868,16 @@ const RECIPE_SITES = {
 let recipeSite = store.get("kondate-recipe-site", "google");
 if (!RECIPE_SITES[recipeSite]) recipeSite = "google";
 
+// カードのボタンに使う線のアイコン（色と大きさは文字に合わせる）
+const lineIcon = (paths) => `<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const ICON = {
+  book: lineIcon('<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2z"/><path d="M12 6.5v14"/>'),
+  lock: lineIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  unlock: lineIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/>'),
+  reroll: lineIcon('<path d="M20 11a8 8 0 0 0-14.3-4L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.3 4l2.7-3"/><path d="M21 20v-6h-6"/>'),
+  dislike: lineIcon('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+};
+
 function recipeLink(name, text = name) {
   const site = RECIPE_SITES[recipeSite];
   return `<a class="recipe-link" href="${site.url(name)}" target="_blank" rel="noopener noreferrer"
@@ -936,13 +955,13 @@ function renderMenu() {
       <div class="name">${d ? d.n : "？？？"}</div>
       <div class="meta">${d ? `${GENRE_NAME[d.g]}・約${d.t}分・${kcal}${d.custom ? '<span class="badge">🏠 わが家</span>' : ""}` : "&nbsp;"}</div>
       <div class="vegs${hits.length ? " hit" : ""}">${infoLine}</div>
-      <div class="recipe-slot">${d ? recipeLink(d.n, "📖 レシピを見る") : ""}</div>
+      <div class="recipe-slot">${d ? recipeLink(d.n, ICON.book + "レシピを見る") : ""}</div>
       <div class="tools">
         <button class="icon-btn" data-act="lock" aria-pressed="${state.locked[key]}" ${d ? "" : "disabled"}>
-          ${state.locked[key] ? "🔒 固定中" : "🔓 固定"}
+          ${state.locked[key] ? ICON.lock + "固定中" : ICON.unlock + "固定"}
         </button>
-        <button class="icon-btn" data-act="reroll" ${!state.locked[key] ? "" : "disabled"}>🔄 ${d ? "変更" : "決める"}</button>
-        <button class="icon-btn" data-act="dislike" title="苦手な料理に登録して、ほかの料理に変える" ${d ? "" : "disabled"}>🙅 苦手</button>
+        <button class="icon-btn" data-act="reroll" ${!state.locked[key] ? "" : "disabled"}>${ICON.reroll}${d ? "変更" : "決める"}</button>
+        <button class="icon-btn" data-act="dislike" title="苦手な料理に登録して、ほかの料理に変える" ${d ? "" : "disabled"}>${ICON.dislike}苦手</button>
       </div>`;
     menu.appendChild(card);
   }
@@ -1035,7 +1054,7 @@ function shoppingText() {
 function renderSummary() {
   const dishes = activeSlots().map((s) => state.current[s.key]);
   if (dishes.some((d) => !d)) {
-    if (dishes.some(Boolean)) $("#summary").textContent = "空いている枠は「🔄 決める」か「献立を提案する」で決めてね";
+    if (dishes.some(Boolean)) $("#summary").textContent = "空いている枠は「決める」か「献立を提案する」で決めてね";
     $("#leftNote").innerHTML = "";
     return;
   }
